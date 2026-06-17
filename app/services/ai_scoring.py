@@ -16,10 +16,34 @@ logger = logging.getLogger(__name__)
 
 SYSTEM_PROMPT = """
 You are a conversion-rate optimization analyst.
-Return strict JSON only.
 Score each detected section from 0 to 100 against clarity, trust signals, friction, and CTA strength.
 Keep top_issues and top_fixes to exactly three short strings when possible.
 """
+
+SITE_REPORT_OUTPUT_SCHEMA = {
+    "type": "object",
+    "properties": {
+        "overall_score": {"type": "integer"},
+        "summary": {"type": "string"},
+        "sections": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {
+                    "section_type": {"type": "string"},
+                    "section_label": {"type": "string"},
+                    "score": {"type": "integer"},
+                    "top_issues": {"type": "array", "items": {"type": "string"}},
+                    "top_fixes": {"type": "array", "items": {"type": "string"}},
+                },
+                "required": ["section_type", "section_label", "score", "top_issues", "top_fixes"],
+                "additionalProperties": False,
+            },
+        },
+    },
+    "required": ["overall_score", "summary", "sections"],
+    "additionalProperties": False,
+}
 
 
 def _describe_exception(exc: Exception | None) -> str:
@@ -42,17 +66,6 @@ def _image_to_base64(path: str) -> str:
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 
-def _extract_json(text: str) -> str:
-    stripped = text.strip()
-    if stripped.startswith("{") and stripped.endswith("}"):
-        return stripped
-    start = stripped.find("{")
-    end = stripped.rfind("}")
-    if start == -1 or end == -1:
-        raise ValueError("No JSON object found in model response.")
-    return stripped[start : end + 1]
-
-
 def build_analysis_prompt(capture_payload: dict) -> str:
     structured_payload = {
         "url": capture_payload["url"],
@@ -64,20 +77,9 @@ def build_analysis_prompt(capture_payload: dict) -> str:
     return (
         "Analyze this landing page for conversion quality.\n"
         "Use the screenshots as the visual source of truth.\n"
-        "Return JSON with this shape:\n"
-        "{\n"
-        '  "overall_score": 0-100,\n'
-        '  "summary": "short paragraph",\n'
-        '  "sections": [\n'
-        "    {\n"
-        '      "section_type": "hero|pricing|testimonials|faq|footer|features|contact|section",\n'
-        '      "section_label": "string",\n'
-        '      "score": 0-100,\n'
-        '      "top_issues": ["issue 1", "issue 2", "issue 3"],\n'
-        '      "top_fixes": ["fix 1", "fix 2", "fix 3"]\n'
-        "    }\n"
-        "  ]\n"
-        "}\n\n"
+        "Focus on practical CRO issues and fixes.\n"
+        "Use section types like hero, pricing, testimonials, faq, footer, features, contact, or section.\n"
+        "Keep issues and fixes concise.\n\n"
         f"Structured DOM snapshot:\n{json.dumps(structured_payload, indent=2)}"
     )
 
@@ -92,6 +94,12 @@ async def _request_model(prompt: str, desktop_screenshot_path: str, mobile_scree
         "max_tokens": 2500,
         "temperature": 0,
         "system": SYSTEM_PROMPT.strip(),
+        "output_config": {
+            "format": {
+                "type": "json_schema",
+                "schema": SITE_REPORT_OUTPUT_SCHEMA,
+            }
+        },
         "messages": [
             {
                 "role": "user",
@@ -152,7 +160,15 @@ async def _request_model(prompt: str, desktop_screenshot_path: str, mobile_scree
     text_blocks = [item.get("text", "") for item in body.get("content", []) if item.get("type") == "text"]
     if not text_blocks:
         raise RuntimeError("Claude returned no text content.")
-    parsed_json = json.loads(_extract_json("\n".join(text_blocks)))
+    raw_text = "\n".join(text_blocks).strip()
+    try:
+        parsed_json = json.loads(raw_text)
+    except json.JSONDecodeError as exc:
+        logger.error(
+            "anthropic_structured_output_parse_failed",
+            extra={"response_preview": raw_text[:2000], "model": settings.anthropic_model},
+        )
+        raise exc
     return SiteReportLLMResponse.model_validate(parsed_json)
 
 
