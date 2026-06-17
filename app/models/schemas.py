@@ -56,6 +56,12 @@ class SiteReportLLMResponse(BaseModel):
     sections: list[SiteReportLLMSection]
 
 
+class TechnicalSeoIssue(BaseModel):
+    issue: str
+    priority: Literal["low", "medium", "high"]
+    fix: str
+
+
 class SiteReportResult(BaseModel):
     report_id: str
     url: HttpUrl
@@ -63,6 +69,7 @@ class SiteReportResult(BaseModel):
     overall_score: int = Field(ge=0, le=100)
     summary: str
     sections: list[ScoredSection]
+    technical_seo: list[TechnicalSeoIssue] = Field(default_factory=list)
     markers: list[ReportMarker]
     extracted_sections: list[SectionContentSnapshot]
     desktop_screenshot_url: str

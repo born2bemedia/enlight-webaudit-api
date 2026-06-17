@@ -216,6 +216,13 @@ Response shape:
     "overall_score": 81,
     "summary": "Clear offer with moderate proof gaps.",
     "sections": [],
+    "technical_seo": [
+      {
+        "issue": "Canonical tag missing",
+        "priority": "medium",
+        "fix": "Add a canonical URL so search engines can consolidate duplicate or variant URLs correctly."
+      }
+    ],
     "markers": [],
     "extracted_sections": [],
     "desktop_screenshot_url": "http://localhost:8000/api/v1/site-report/<job>/artifacts/desktop.png",
@@ -244,6 +251,7 @@ curl http://localhost:8000/api/v1/site-report/<job_id>
 - Anthropic requests use a longer dedicated timeout than the fast trust-check HTTP calls.
 - Site-report artifacts are served through API artifact endpoints so the same URLs work with local filesystem storage and Railway Buckets.
 - The site-report pipeline is optimized for speed by using a single desktop screenshot instead of separate desktop and mobile AI inputs.
+- Site-report now includes a rule-based `technical_seo` section with issue, priority, and fix rows for the frontend table view.
 
 ## Railway Bucket Setup
 

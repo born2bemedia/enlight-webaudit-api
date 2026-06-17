@@ -42,6 +42,22 @@ async def test_site_report_job_lifecycle_with_mocked_dependencies(site_report_te
         "title": "Example Domain",
         "headings": ["Example Domain"],
         "ctas": ["Get Started"],
+        "seo_signals": {
+            "canonical_href": None,
+            "meta_description_length": 0,
+            "title_length": 14,
+            "h1_count": 1,
+            "images_total": 2,
+            "images_missing_alt": 1,
+            "images_missing_title": 2,
+            "html_length": 10000,
+            "visible_text_length": 600,
+            "visible_text_sample": "This is a sample marketing page. It is readable and concise.",
+            "has_lang": True,
+            "script_count": 3,
+            "resource_count": 20,
+            "load_time_ms": 900,
+        },
         "markers": [
             {
                 "index": 1,
@@ -114,9 +130,11 @@ async def test_site_report_job_lifecycle_with_mocked_dependencies(site_report_te
             assert status_payload["status"] == "done"
             assert status_payload["report"]["overall_score"] == 82
             assert status_payload["report"]["mobile_screenshot_url"] is None
+            assert status_payload["report"]["technical_seo"]
             assert status_payload["html_url"].endswith("/artifacts/report.html")
             assert status_payload["pdf_url"] is None
 
             html_response = await client.get(status_payload["html_url"])
             assert html_response.status_code == 200
             assert "Website Audit Report" in html_response.text
+            assert "Technical SEO" in html_response.text

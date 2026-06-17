@@ -278,6 +278,43 @@
           {% endfor %}
         </div>
       </section>
+
+      {% if report.technical_seo %}
+      <section class="panel" style="margin-top:24px;">
+        <h2>Technical SEO</h2>
+        <div style="overflow-x:auto;">
+          <table style="width:100%; border-collapse:collapse; margin-top:6px;">
+            <thead>
+              <tr style="background:#18181b; color:#ffffff;">
+                <th style="padding:14px 12px; text-align:left; font-size:13px; letter-spacing:0.06em; text-transform:uppercase;">Issue</th>
+                <th style="padding:14px 12px; text-align:left; font-size:13px; letter-spacing:0.06em; text-transform:uppercase; width:140px;">Priority</th>
+                <th style="padding:14px 12px; text-align:left; font-size:13px; letter-spacing:0.06em; text-transform:uppercase;">Fix</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for item in report.technical_seo %}
+              <tr style="border-bottom:1px solid var(--line);">
+                <td style="padding:16px 12px; vertical-align:top;">{{ item.issue }}</td>
+                <td style="padding:16px 12px; vertical-align:top;">
+                  <span style="
+                    display:inline-block;
+                    padding:5px 10px;
+                    font-size:12px;
+                    text-transform:uppercase;
+                    letter-spacing:0.04em;
+                    color:#fff;
+                    background:
+                      {% if item.priority == 'high' %}#b91c1c{% elif item.priority == 'medium' %}#d97706{% else %}#6b7280{% endif %};
+                  ">{{ item.priority }}</span>
+                </td>
+                <td style="padding:16px 12px; vertical-align:top; color:var(--muted);">{{ item.fix }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </section>
+      {% endif %}
     </div>
   </body>
   </html>

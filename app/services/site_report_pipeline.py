@@ -15,6 +15,7 @@ from app.services.artifact_storage import artifact_key, artifact_url, persist_si
 from app.services.cache import get_json, set_json
 from app.services.pdf_render import render_report_html
 from app.services.screenshot import NavigationFailure, capture_site_assets
+from app.services.technical_seo import analyze_technical_seo
 
 logger = logging.getLogger(__name__)
 
@@ -134,6 +135,17 @@ async def process_site_report_job(job_id: str) -> None:
                 "duration_seconds": round(perf_counter() - ai_started_at, 2),
             },
         )
+        technical_seo_started_at = perf_counter()
+        technical_seo = await analyze_technical_seo(capture_payload)
+        logger.info(
+            "site_report_technical_seo_complete",
+            extra={
+                "job_id": job_id,
+                "domain": job.cache_domain,
+                "duration_seconds": round(perf_counter() - technical_seo_started_at, 2),
+                "issues_detected": len(technical_seo),
+            },
+        )
 
         report = SiteReportResult(
             report_id=job.report_id,
@@ -151,6 +163,7 @@ async def process_site_report_job(job_id: str) -> None:
                 )
                 for section in ai_result.sections
             ],
+            technical_seo=technical_seo,
             markers=capture_payload["markers"],
             extracted_sections=capture_payload["extracted_sections"],
             desktop_screenshot_url=artifact_url(job.id, "desktop.png"),

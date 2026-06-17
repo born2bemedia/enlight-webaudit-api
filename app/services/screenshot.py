@@ -136,6 +136,29 @@ DOM_EXTRACTION_SCRIPT = """
     ctas,
     page_height: Math.max(document.body.scrollHeight, document.documentElement.scrollHeight),
     sections: sections.slice(0, 24),
+    seo_signals: {
+      canonical_href: document.querySelector("link[rel='canonical']")?.href || null,
+      meta_description_length: normalize(document.querySelector("meta[name='description']")?.content || "").length,
+      title_length: normalize(document.title || "").length,
+      h1_count: document.querySelectorAll("h1").length,
+      images_total: document.images.length,
+      images_missing_alt: Array.from(document.images).filter((img) => !normalize(img.getAttribute("alt"))).length,
+      images_missing_title: Array.from(document.images).filter((img) => !normalize(img.getAttribute("title"))).length,
+      html_length: (document.documentElement?.outerHTML || "").length,
+      visible_text_length: normalize(document.body?.innerText || "").length,
+      visible_text_sample: normalize(document.body?.innerText || "").slice(0, 1600),
+      has_lang: Boolean(document.documentElement?.getAttribute("lang")),
+      script_count: document.scripts.length,
+      resource_count: performance.getEntriesByType("resource").length,
+      load_time_ms: (() => {
+        const nav = performance.getEntriesByType("navigation")[0];
+        if (nav && typeof nav.loadEventEnd === "number" && typeof nav.startTime === "number") {
+          const duration = nav.loadEventEnd - nav.startTime;
+          return duration > 0 ? Math.round(duration) : null;
+        }
+        return null;
+      })()
+    }
   };
 }
 """
@@ -249,6 +272,7 @@ async def capture_site_assets(job_id: str, url: str) -> dict:
         "title": extracted.get("title"),
         "headings": extracted.get("headings", []),
         "ctas": extracted.get("ctas", []),
+        "seo_signals": extracted.get("seo_signals", {}),
         "markers": markers,
         "extracted_sections": extracted_sections,
         "desktop_screenshot_path": str(desktop_path),
