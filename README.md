@@ -5,7 +5,7 @@ FastAPI backend for two website-analysis tools consumed by a separate Next.js fr
 - `POST /api/v1/trust-check`
   Fast rule-based domain trust scoring with WHOIS/RDAP, SSL, DNS, Safe Browsing, VirusTotal, and basic content heuristics.
 - `POST /api/v1/site-report`
-  Asynchronous website analysis with Playwright screenshots, DOM extraction, Claude scoring, HTML report rendering, and PDF export.
+  Asynchronous website analysis with Playwright screenshots, DOM extraction, Claude scoring, and HTML report rendering.
 
 ## Stack
 
@@ -222,7 +222,7 @@ Response shape:
     "mobile_screenshot_url": "http://localhost:8000/api/v1/site-report/<job>/artifacts/mobile.png"
   },
   "html_url": "http://localhost:8000/api/v1/site-report/<job>/artifacts/report.html",
-  "pdf_url": "http://localhost:8000/api/v1/site-report/<job>/artifacts/report.pdf",
+  "pdf_url": null,
   "error": null
 }
 ```
@@ -265,8 +265,6 @@ The API serves bucket-backed artifacts through:
 - `GET /api/v1/site-report/{job_id}/artifacts/desktop.png`
 - `GET /api/v1/site-report/{job_id}/artifacts/mobile.png`
 - `GET /api/v1/site-report/{job_id}/artifacts/report.html`
-- `GET /api/v1/site-report/{job_id}/artifacts/report.pdf`
-
 ## Tests
 
 Unit tests cover trust-score calculation and an integration test covers the site-report job flow with mocked Playwright and Claude steps.

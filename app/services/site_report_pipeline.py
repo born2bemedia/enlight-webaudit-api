@@ -1,6 +1,7 @@
 import logging
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from time import perf_counter
 from urllib.parse import urlparse
 
 from sqlalchemy import select
@@ -12,7 +13,7 @@ from app.models.schemas import ScoredSection, SiteReportResult, SiteReportStatus
 from app.services.ai_scoring import score_site_report
 from app.services.artifact_storage import artifact_key, artifact_url, persist_site_report_artifacts
 from app.services.cache import get_json, set_json
-from app.services.pdf_render import build_report_pdf_html, render_report_html, render_report_pdf
+from app.services.pdf_render import render_report_html
 from app.services.screenshot import NavigationFailure, capture_site_assets
 
 logger = logging.getLogger(__name__)
@@ -100,6 +101,7 @@ async def refresh_stale_pending_job(job: SiteReportJob) -> SiteReportJob:
 
 
 async def process_site_report_job(job_id: str) -> None:
+    job_started_at = perf_counter()
     session_factory = get_session_factory()
     async with session_factory() as session:
         job = await session.get(SiteReportJob, job_id)
@@ -112,10 +114,26 @@ async def process_site_report_job(job_id: str) -> None:
         await session.refresh(job)
 
     try:
+        capture_started_at = perf_counter()
         capture_payload = await capture_site_assets(job_id, job.url)
-        logger.info("site_report_capture_complete", extra={"job_id": job_id, "domain": job.cache_domain})
+        logger.info(
+            "site_report_capture_complete",
+            extra={
+                "job_id": job_id,
+                "domain": job.cache_domain,
+                "duration_seconds": round(perf_counter() - capture_started_at, 2),
+            },
+        )
+        ai_started_at = perf_counter()
         ai_result = await score_site_report(capture_payload)
-        logger.info("site_report_ai_complete", extra={"job_id": job_id, "domain": job.cache_domain})
+        logger.info(
+            "site_report_ai_complete",
+            extra={
+                "job_id": job_id,
+                "domain": job.cache_domain,
+                "duration_seconds": round(perf_counter() - ai_started_at, 2),
+            },
+        )
 
         report = SiteReportResult(
             report_id=job.report_id,
@@ -140,24 +158,25 @@ async def process_site_report_job(job_id: str) -> None:
         )
         report_dir = Path(capture_payload["report_dir"])
         html_relative = f"reports/{job_id}/report.html"
-        pdf_relative = f"reports/{job_id}/report.pdf"
         html_path = report_dir / "report.html"
-        pdf_path = report_dir / "report.pdf"
+        html_started_at = perf_counter()
         render_report_html(report, str(html_path))
-        pdf_html = build_report_pdf_html(
-            report,
-            capture_payload["desktop_screenshot_path"],
-            capture_payload["mobile_screenshot_path"],
+        logger.info(
+            "site_report_html_render_complete",
+            extra={"job_id": job_id, "duration_seconds": round(perf_counter() - html_started_at, 2)},
         )
-        await render_report_pdf(pdf_html, str(pdf_path))
+        upload_started_at = perf_counter()
         await persist_site_report_artifacts(
             job_id,
             {
                 "desktop.png": capture_payload["desktop_screenshot_path"],
                 "mobile.png": capture_payload["mobile_screenshot_path"],
                 "report.html": str(html_path),
-                "report.pdf": str(pdf_path),
             },
+        )
+        logger.info(
+            "site_report_artifact_upload_complete",
+            extra={"job_id": job_id, "duration_seconds": round(perf_counter() - upload_started_at, 2)},
         )
 
         async with session_factory() as session:
@@ -167,10 +186,14 @@ async def process_site_report_job(job_id: str) -> None:
             job.status = "done"
             job.report_json = report.model_dump(mode="json")
             job.html_path = artifact_key(job_id, "report.html")
-            job.pdf_path = artifact_key(job_id, "report.pdf")
+            job.pdf_path = None
             job.completed_at = datetime.now(UTC)
             await session.commit()
         await cache_job_id(job.cache_domain, job_id)
+        logger.info(
+            "site_report_job_complete",
+            extra={"job_id": job_id, "total_duration_seconds": round(perf_counter() - job_started_at, 2)},
+        )
     except NavigationFailure as exc:
         logger.warning("site_report_navigation_failed", extra={"job_id": job_id, "error": str(exc)})
         async with session_factory() as session:

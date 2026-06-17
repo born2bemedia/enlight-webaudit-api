@@ -103,13 +103,8 @@ async def test_site_report_job_lifecycle_with_mocked_dependencies(site_report_te
     async def fake_score(_: dict):
         return FakeAiResult()
 
-    async def fake_pdf_render(html: str, pdf_path: str):
-        with open(pdf_path, "w", encoding="utf-8") as handle:
-            handle.write("fake pdf")
-
     monkeypatch.setattr("app.services.site_report_pipeline.capture_site_assets", fake_capture)
     monkeypatch.setattr("app.services.site_report_pipeline.score_site_report", fake_score)
-    monkeypatch.setattr("app.services.site_report_pipeline.render_report_pdf", fake_pdf_render)
 
     async with LifespanManager(app):
         async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
@@ -124,7 +119,7 @@ async def test_site_report_job_lifecycle_with_mocked_dependencies(site_report_te
             assert status_payload["status"] == "done"
             assert status_payload["report"]["overall_score"] == 82
             assert status_payload["html_url"].endswith("/artifacts/report.html")
-            assert status_payload["pdf_url"].endswith("/artifacts/report.pdf")
+            assert status_payload["pdf_url"] is None
 
             html_response = await client.get(status_payload["html_url"])
             assert html_response.status_code == 200
