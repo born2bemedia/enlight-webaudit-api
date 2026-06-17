@@ -5,7 +5,7 @@ FastAPI backend for two website-analysis tools consumed by a separate Next.js fr
 - `POST /api/v1/trust-check`
   Fast rule-based domain trust scoring with WHOIS/RDAP, SSL, DNS, Safe Browsing, VirusTotal, and basic content heuristics.
 - `POST /api/v1/site-report`
-  Asynchronous website analysis with Playwright screenshots, DOM extraction, Claude scoring, and HTML report rendering.
+  Asynchronous website analysis with a desktop Playwright screenshot, DOM extraction, Claude scoring, and HTML report rendering.
 
 ## Stack
 
@@ -219,7 +219,7 @@ Response shape:
     "markers": [],
     "extracted_sections": [],
     "desktop_screenshot_url": "http://localhost:8000/api/v1/site-report/<job>/artifacts/desktop.png",
-    "mobile_screenshot_url": "http://localhost:8000/api/v1/site-report/<job>/artifacts/mobile.png"
+    "mobile_screenshot_url": null
   },
   "html_url": "http://localhost:8000/api/v1/site-report/<job>/artifacts/report.html",
   "pdf_url": null,
@@ -240,9 +240,10 @@ curl http://localhost:8000/api/v1/site-report/<job_id>
 - Rate limiting is IP-based via `slowapi`.
 - Tables are auto-created on startup for local development.
 - Site-report failures are persisted as failed jobs with a readable error message.
-- Claude vision requests are compressed to JPEG before upload so large full-page screenshots are less likely to trigger API payload validation errors.
+- Claude vision requests are compressed to a smaller JPEG before upload so large full-page screenshots are less likely to trigger API payload validation errors.
 - Anthropic requests use a longer dedicated timeout than the fast trust-check HTTP calls.
 - Site-report artifacts are served through API artifact endpoints so the same URLs work with local filesystem storage and Railway Buckets.
+- The site-report pipeline is optimized for speed by using a single desktop screenshot instead of separate desktop and mobile AI inputs.
 
 ## Railway Bucket Setup
 
@@ -263,7 +264,6 @@ ARTIFACT_BUCKET_ADDRESSING_STYLE=virtual
 The API serves bucket-backed artifacts through:
 
 - `GET /api/v1/site-report/{job_id}/artifacts/desktop.png`
-- `GET /api/v1/site-report/{job_id}/artifacts/mobile.png`
 - `GET /api/v1/site-report/{job_id}/artifacts/report.html`
 ## Tests
 

@@ -60,9 +60,9 @@ def _image_to_base64(path: str) -> str:
     with Image.open(image_path) as image:
         # Keep screenshots vision-friendly without sending extremely large full-page files.
         image = image.convert("RGB")
-        image.thumbnail((1568, 4096))
+        image.thumbnail((1280, 2800))
         buffer = io.BytesIO()
-        image.save(buffer, format="JPEG", quality=72, optimize=True)
+        image.save(buffer, format="JPEG", quality=65, optimize=True)
     return base64.b64encode(buffer.getvalue()).decode("utf-8")
 
 
@@ -84,14 +84,14 @@ def build_analysis_prompt(capture_payload: dict) -> str:
     )
 
 
-async def _request_model(prompt: str, desktop_screenshot_path: str, mobile_screenshot_path: str) -> SiteReportLLMResponse:
+async def _request_model(prompt: str, desktop_screenshot_path: str) -> SiteReportLLMResponse:
     settings = get_settings()
     if not settings.anthropic_api_key:
         raise RuntimeError("ANTHROPIC_API_KEY is not configured.")
 
     payload = {
         "model": settings.anthropic_model,
-        "max_tokens": 2500,
+        "max_tokens": 1600,
         "temperature": 0,
         "system": SYSTEM_PROMPT.strip(),
         "output_config": {
@@ -111,14 +111,6 @@ async def _request_model(prompt: str, desktop_screenshot_path: str, mobile_scree
                             "type": "base64",
                             "media_type": "image/jpeg",
                             "data": _image_to_base64(desktop_screenshot_path),
-                        },
-                    },
-                    {
-                        "type": "image",
-                        "source": {
-                            "type": "base64",
-                            "media_type": "image/jpeg",
-                            "data": _image_to_base64(mobile_screenshot_path),
                         },
                     },
                 ],
@@ -182,7 +174,6 @@ async def score_site_report(capture_payload: dict) -> SiteReportLLMResponse:
             return await _request_model(
                 prompt,
                 capture_payload["desktop_screenshot_path"],
-                capture_payload["mobile_screenshot_path"],
             )
         except (ValidationError, ValueError, json.JSONDecodeError) as exc:
             last_error = exc

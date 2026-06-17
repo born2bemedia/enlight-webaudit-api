@@ -11,10 +11,9 @@ from botocore.exceptions import ClientError
 from app.core.config import Settings, get_settings
 
 
-ARTIFACT_FILENAMES = {"desktop.png", "mobile.png", "report.html", "report.pdf"}
+ARTIFACT_FILENAMES = {"desktop.png", "report.html", "report.pdf"}
 DEFAULT_CONTENT_TYPES = {
     "desktop.png": "image/png",
-    "mobile.png": "image/png",
     "report.html": "text/html; charset=utf-8",
     "report.pdf": "application/pdf",
 }

@@ -62,9 +62,8 @@ async def test_site_report_job_lifecycle_with_mocked_dependencies(site_report_te
             }
         ],
         "desktop_screenshot_path": "",
-        "mobile_screenshot_path": "",
         "desktop_screenshot_url": "http://testserver/api/v1/site-report/fake/artifacts/desktop.png",
-        "mobile_screenshot_url": "http://testserver/api/v1/site-report/fake/artifacts/mobile.png",
+        "mobile_screenshot_url": None,
         "report_dir": os.path.dirname(__file__),
     }
 
@@ -74,13 +73,9 @@ async def test_site_report_job_lifecycle_with_mocked_dependencies(site_report_te
         payload["report_dir"] = os.path.join(os.path.dirname(__file__), job_id)
         os.makedirs(payload["report_dir"], exist_ok=True)
         desktop_path = os.path.join(payload["report_dir"], "desktop.png")
-        mobile_path = os.path.join(payload["report_dir"], "mobile.png")
         with open(desktop_path, "wb") as handle:
             handle.write(b"fake-desktop")
-        with open(mobile_path, "wb") as handle:
-            handle.write(b"fake-mobile")
         payload["desktop_screenshot_path"] = desktop_path
-        payload["mobile_screenshot_path"] = mobile_path
         return payload
 
     class FakeAiResult:
@@ -118,6 +113,7 @@ async def test_site_report_job_lifecycle_with_mocked_dependencies(site_report_te
             status_payload = status_response.json()
             assert status_payload["status"] == "done"
             assert status_payload["report"]["overall_score"] == 82
+            assert status_payload["report"]["mobile_screenshot_url"] is None
             assert status_payload["html_url"].endswith("/artifacts/report.html")
             assert status_payload["pdf_url"] is None
 

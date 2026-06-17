@@ -66,7 +66,7 @@ class SiteReportResult(BaseModel):
     markers: list[ReportMarker]
     extracted_sections: list[SectionContentSnapshot]
     desktop_screenshot_url: str
-    mobile_screenshot_url: str
+    mobile_screenshot_url: str | None = None
 
 
 class SiteReportStatusResponse(BaseModel):

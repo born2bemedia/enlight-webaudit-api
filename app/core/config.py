@@ -29,7 +29,7 @@ class Settings(BaseSettings):
     site_report_rate_limit: str = "5/minute"
     trust_check_rate_limit: str = "30/minute"
     site_report_navigation_timeout_ms: int = 25000
-    site_report_pending_timeout_seconds: int = 120
+    site_report_pending_timeout_seconds: int = 600
     celery_task_always_eager: bool = False
 
     storage_dir: str = "storage"

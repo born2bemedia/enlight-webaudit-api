@@ -24,19 +24,19 @@ async () => {
   const step = Math.max(Math.floor(window.innerHeight * 0.8), 420);
 
   window.scrollTo(0, 0);
-  await wait(250);
+  await wait(120);
 
   for (let y = 0; y < pageHeight; y += step) {
     window.scrollTo(0, y);
     window.dispatchEvent(new Event("scroll"));
     document.dispatchEvent(new Event("scroll"));
-    await wait(250);
+    await wait(120);
   }
 
   window.scrollTo(0, pageHeight);
-  await wait(400);
+  await wait(180);
   window.scrollTo(0, 0);
-  await wait(500);
+  await wait(220);
 }
 """
 
@@ -145,11 +145,11 @@ class NavigationFailure(RuntimeError):
     """Raised when browser navigation fails in a user-facing way."""
 
 
-def _artifact_paths(job_id: str) -> tuple[Path, Path, Path]:
+def _artifact_paths(job_id: str) -> tuple[Path, Path]:
     settings = get_settings()
     report_dir = Path(settings.reports_dir) / job_id
     report_dir.mkdir(parents=True, exist_ok=True)
-    return report_dir, report_dir / "desktop.png", report_dir / "mobile.png"
+    return report_dir, report_dir / "desktop.png"
 
 
 def _storage_url(path: Path) -> str:
@@ -189,18 +189,18 @@ def _normalize_section_markers(raw_sections: list[dict], page_height: int) -> tu
 
 async def _prepare_page_for_capture(page) -> None:
     await page.add_style_tag(content=DISABLE_ANIMATIONS_STYLE)
-    await page.wait_for_timeout(700)
+    await page.wait_for_timeout(250)
     await page.evaluate(PREPARE_PAGE_SCRIPT)
     try:
-        await page.wait_for_load_state("networkidle", timeout=5000)
+        await page.wait_for_load_state("networkidle", timeout=2500)
     except PlaywrightTimeoutError:
         logger.info("page_prepare_networkidle_timeout")
-    await page.wait_for_timeout(500)
+    await page.wait_for_timeout(200)
 
 
 async def capture_site_assets(job_id: str, url: str) -> dict:
     settings = get_settings()
-    report_dir, desktop_path, mobile_path = _artifact_paths(job_id)
+    report_dir, desktop_path = _artifact_paths(job_id)
     logger.info("site_capture_started", extra={"job_id": job_id, "url": url})
 
     try:
@@ -213,7 +213,7 @@ async def capture_site_assets(job_id: str, url: str) -> dict:
             desktop_page = await desktop_context.new_page()
             response = await desktop_page.goto(
                 url,
-                wait_until="networkidle",
+                wait_until="domcontentloaded",
                 timeout=settings.site_report_navigation_timeout_ms,
             )
             if response and response.status >= 400:
@@ -229,22 +229,6 @@ async def capture_site_assets(job_id: str, url: str) -> dict:
                 extra={"job_id": job_id, "sections_detected": len(extracted.get("sections", []))},
             )
             await desktop_page.screenshot(path=str(desktop_path), full_page=True)
-
-            mobile_context = await browser.new_context(
-                viewport={"width": 390, "height": 844},
-                is_mobile=True,
-                device_scale_factor=2,
-            )
-            mobile_page = await mobile_context.new_page()
-            await mobile_page.goto(
-                final_url,
-                wait_until="networkidle",
-                timeout=settings.site_report_navigation_timeout_ms,
-            )
-            await _prepare_page_for_capture(mobile_page)
-            await mobile_page.screenshot(path=str(mobile_path), full_page=True)
-
-            await mobile_context.close()
             await desktop_context.close()
             await browser.close()
     except PlaywrightTimeoutError as exc:
@@ -268,8 +252,7 @@ async def capture_site_assets(job_id: str, url: str) -> dict:
         "markers": markers,
         "extracted_sections": extracted_sections,
         "desktop_screenshot_path": str(desktop_path),
-        "mobile_screenshot_path": str(mobile_path),
         "desktop_screenshot_url": _storage_url(desktop_path),
-        "mobile_screenshot_url": _storage_url(mobile_path),
+        "mobile_screenshot_url": None,
         "report_dir": str(report_dir),
     }

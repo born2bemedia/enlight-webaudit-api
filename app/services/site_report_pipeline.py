@@ -154,7 +154,7 @@ async def process_site_report_job(job_id: str) -> None:
             markers=capture_payload["markers"],
             extracted_sections=capture_payload["extracted_sections"],
             desktop_screenshot_url=artifact_url(job.id, "desktop.png"),
-            mobile_screenshot_url=artifact_url(job.id, "mobile.png"),
+            mobile_screenshot_url=None,
         )
         report_dir = Path(capture_payload["report_dir"])
         html_relative = f"reports/{job_id}/report.html"
@@ -170,7 +170,6 @@ async def process_site_report_job(job_id: str) -> None:
             job_id,
             {
                 "desktop.png": capture_payload["desktop_screenshot_path"],
-                "mobile.png": capture_payload["mobile_screenshot_path"],
                 "report.html": str(html_path),
             },
         )
